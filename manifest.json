@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI 侧边栏切换助手",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "在 Chrome 原生侧边栏或右贴边独立小窗中一键切换 Qwen、通义、豆包、DeepSeek、Kimi、GPT、Gemini，保留登录态且收起不重载。",
   "permissions": [
     "sidePanel",

@@ -1,5 +1,6 @@
 const POPUP_URL = chrome.runtime.getURL("sidepanel.html?mode=window");
-const DEFAULT_WIDTH = 460;
+const DEFAULT_POPUP_WIDTH = 440;
+const SAVED_MAIN_KEY = "saved_main_window_bounds";
 let popupWindowId = null;
 
 function setSidePanelBehavior() {
@@ -10,6 +11,27 @@ function setSidePanelBehavior() {
 
 chrome.runtime.onInstalled.addListener(setSidePanelBehavior);
 setSidePanelBehavior();
+
+async function getSavedMainWindow() {
+  try {
+    const data = await chrome.storage.session.get(SAVED_MAIN_KEY);
+    return data[SAVED_MAIN_KEY] || null;
+  } catch {
+    return null;
+  }
+}
+
+async function setSavedMainWindow(info) {
+  try {
+    if (info) {
+      await chrome.storage.session.set({ [SAVED_MAIN_KEY]: info });
+    } else {
+      await chrome.storage.session.remove(SAVED_MAIN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
 
 async function findExistingPopupWindow() {
   if (popupWindowId !== null) {
@@ -31,17 +53,88 @@ async function findExistingPopupWindow() {
   return null;
 }
 
-async function getRightDockedBounds() {
+async function getTargetNormalWindow() {
   const normalWindows = await chrome.windows.getAll({ windowTypes: ["normal"] });
-  const refWin = normalWindows.find((w) => w.focused) || normalWindows[0];
-  if (!refWin || typeof refWin.left !== "number" || typeof refWin.width !== "number") {
-    return { width: DEFAULT_WIDTH, height: 780 };
+  return normalWindows.find((w) => w.focused && w.state !== "minimized")
+    || normalWindows.find((w) => w.state !== "minimized")
+    || normalWindows[0]
+    || null;
+}
+
+async function splitMainAndComputePopupBounds() {
+  const refWin = await getTargetNormalWindow();
+  if (!refWin || typeof refWin.width !== "number") {
+    return { width: DEFAULT_POPUP_WIDTH, height: 780 };
   }
-  const width = Math.min(DEFAULT_WIDTH, Math.max(360, Math.floor(refWin.width * 0.45)));
-  const height = Math.max(520, refWin.height || 780);
-  const left = Math.max(0, refWin.left + refWin.width - width);
-  const top = Math.max(0, refWin.top || 0);
-  return { width, height, left, top };
+
+  let saved = await getSavedMainWindow();
+  if (!saved || saved.id !== refWin.id) {
+    const wasMaximized = refWin.state === "maximized";
+    // On Windows, maximized windows often report negative border offsets (e.g., -8)
+    const offsetX = wasMaximized && refWin.left < 0 ? Math.abs(refWin.left) : 0;
+    const offsetY = wasMaximized && refWin.top < 0 ? Math.abs(refWin.top) : 0;
+    const workLeft = (refWin.left || 0) + offsetX;
+    const workTop = (refWin.top || 0) + offsetY;
+    const workWidth = refWin.width - offsetX * 2;
+    const workHeight = (refWin.height || 780) - offsetY * 2;
+
+    saved = {
+      id: refWin.id,
+      wasMaximized,
+      left: refWin.left,
+      top: refWin.top,
+      width: refWin.width,
+      height: refWin.height,
+      workLeft,
+      workTop,
+      workWidth,
+      workHeight
+    };
+    await setSavedMainWindow(saved);
+  }
+
+  const popupWidth = Math.min(DEFAULT_POPUP_WIDTH, Math.max(360, Math.floor(saved.workWidth * 0.36)));
+  const mainWidth = Math.max(480, saved.workWidth - popupWidth);
+
+  if (refWin.state === "maximized" || refWin.state === "fullscreen") {
+    await chrome.windows.update(refWin.id, { state: "normal" });
+  }
+  await chrome.windows.update(refWin.id, {
+    left: Math.round(saved.workLeft),
+    top: Math.round(saved.workTop),
+    width: Math.round(mainWidth),
+    height: Math.round(saved.workHeight)
+  });
+
+  return {
+    left: Math.round(saved.workLeft + mainWidth),
+    top: Math.round(saved.workTop),
+    width: Math.round(popupWidth),
+    height: Math.round(saved.workHeight)
+  };
+}
+
+async function restoreMainWindow() {
+  const saved = await getSavedMainWindow();
+  if (!saved) return;
+  await setSavedMainWindow(null);
+
+  try {
+    if (saved.wasMaximized) {
+      await chrome.windows.update(saved.id, { state: "maximized", focused: true });
+    } else {
+      await chrome.windows.update(saved.id, {
+        state: "normal",
+        left: saved.left,
+        top: saved.top,
+        width: saved.width,
+        height: saved.height,
+        focused: true
+      });
+    }
+  } catch {
+    // Main window may have been closed
+  }
 }
 
 async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
@@ -49,16 +142,19 @@ async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
   if (existing) {
     if (toggleMinimizeIfVisible && existing.state !== "minimized") {
       await chrome.windows.update(existing.id, { state: "minimized" });
+      await restoreMainWindow();
       return;
     }
+    const bounds = await splitMainAndComputePopupBounds();
     await chrome.windows.update(existing.id, {
+      state: "normal",
       focused: true,
-      state: existing.state === "minimized" ? "normal" : existing.state
+      ...bounds
     });
     return;
   }
 
-  const bounds = await getRightDockedBounds();
+  const bounds = await splitMainAndComputePopupBounds();
   const created = await chrome.windows.create({
     url: POPUP_URL,
     type: "popup",
@@ -73,11 +169,12 @@ async function minimizePopupWindow(senderWindowId) {
   if (targetId) {
     await chrome.windows.update(targetId, { state: "minimized" });
   }
+  await restoreMainWindow();
 }
 
 async function switchToNativeSidePanel(senderWindowId) {
-  const normalWindows = await chrome.windows.getAll({ windowTypes: ["normal"] });
-  const targetWin = normalWindows.find((w) => w.focused) || normalWindows[0];
+  await restoreMainWindow();
+  const targetWin = await getTargetNormalWindow();
   if (targetWin) {
     await chrome.windows.update(targetWin.id, { focused: true });
     await chrome.sidePanel.open({ windowId: targetWin.id });
@@ -90,6 +187,7 @@ async function switchToNativeSidePanel(senderWindowId) {
 chrome.windows.onRemoved.addListener((windowId) => {
   if (windowId === popupWindowId) {
     popupWindowId = null;
+    restoreMainWindow().catch(() => {});
   }
 });
 
