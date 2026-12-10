@@ -1,0 +1,28 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "responseHeaders": [
+        { "header": "x-frame-options", "operation": "remove" },
+        { "header": "content-security-policy", "operation": "remove" }
+      ]
+    },
+    "condition": {
+      "requestDomains": [
+        "qwen.ai",
+        "tongyi.com",
+        "aliyun.com",
+        "doubao.com",
+        "deepseek.com",
+        "kimi.com",
+        "moonshot.cn",
+        "chatgpt.com",
+        "openai.com",
+        "gemini.google.com"
+      ],
+      "resourceTypes": ["sub_frame"]
+    }
+  }
+]
