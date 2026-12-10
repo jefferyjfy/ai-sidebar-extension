@@ -1,7 +1,12 @@
 const POPUP_URL = chrome.runtime.getURL("sidepanel.html?mode=window");
 const DEFAULT_POPUP_WIDTH = 440;
 const SAVED_MAIN_KEY = "saved_main_window_bounds";
+const PREFERRED_WIDTH_KEY = "preferred_popup_width";
+// Windows 10/11 DWM invisible resize border is ~7px per side (14px total between two adjacent windows)
+const WIN_BORDER_OVERLAP = 12;
+
 let popupWindowId = null;
+let syncingUntil = 0;
 
 function setSidePanelBehavior() {
   chrome.sidePanel
@@ -31,6 +36,18 @@ async function setSavedMainWindow(info) {
   } catch {
     // ignore
   }
+}
+
+async function getPreferredPopupWidth() {
+  try {
+    const data = await chrome.storage.local.get(PREFERRED_WIDTH_KEY);
+    if (typeof data[PREFERRED_WIDTH_KEY] === "number" && data[PREFERRED_WIDTH_KEY] >= 320) {
+      return data[PREFERRED_WIDTH_KEY];
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_POPUP_WIDTH;
 }
 
 async function findExistingPopupWindow() {
@@ -70,7 +87,6 @@ async function splitMainAndComputePopupBounds() {
   let saved = await getSavedMainWindow();
   if (!saved || saved.id !== refWin.id) {
     const wasMaximized = refWin.state === "maximized";
-    // On Windows, maximized windows often report negative border offsets (e.g., -8)
     const offsetX = wasMaximized && refWin.left < 0 ? Math.abs(refWin.left) : 0;
     const offsetY = wasMaximized && refWin.top < 0 ? Math.abs(refWin.top) : 0;
     const workLeft = (refWin.left || 0) + offsetX;
@@ -93,9 +109,11 @@ async function splitMainAndComputePopupBounds() {
     await setSavedMainWindow(saved);
   }
 
-  const popupWidth = Math.min(DEFAULT_POPUP_WIDTH, Math.max(360, Math.floor(saved.workWidth * 0.36)));
-  const mainWidth = Math.max(480, saved.workWidth - popupWidth);
+  const preferred = await getPreferredPopupWidth();
+  const popupWidth = Math.min(preferred, Math.max(340, Math.floor(saved.workWidth * 0.5)));
+  const mainWidth = Math.max(420, saved.workWidth - popupWidth + WIN_BORDER_OVERLAP);
 
+  syncingUntil = Date.now() + 500;
   if (refWin.state === "maximized" || refWin.state === "fullscreen") {
     await chrome.windows.update(refWin.id, { state: "normal" });
   }
@@ -107,7 +125,7 @@ async function splitMainAndComputePopupBounds() {
   });
 
   return {
-    left: Math.round(saved.workLeft + mainWidth),
+    left: Math.round(saved.workLeft + saved.workWidth - popupWidth),
     top: Math.round(saved.workTop),
     width: Math.round(popupWidth),
     height: Math.round(saved.workHeight)
@@ -119,6 +137,7 @@ async function restoreMainWindow() {
   if (!saved) return;
   await setSavedMainWindow(null);
 
+  syncingUntil = Date.now() + 500;
   try {
     if (saved.wasMaximized) {
       await chrome.windows.update(saved.id, { state: "maximized", focused: true });
@@ -141,11 +160,13 @@ async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
   const existing = await findExistingPopupWindow();
   if (existing) {
     if (toggleMinimizeIfVisible && existing.state !== "minimized") {
+      syncingUntil = Date.now() + 500;
       await chrome.windows.update(existing.id, { state: "minimized" });
       await restoreMainWindow();
       return;
     }
     const bounds = await splitMainAndComputePopupBounds();
+    syncingUntil = Date.now() + 500;
     await chrome.windows.update(existing.id, {
       state: "normal",
       focused: true,
@@ -155,6 +176,7 @@ async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
   }
 
   const bounds = await splitMainAndComputePopupBounds();
+  syncingUntil = Date.now() + 500;
   const created = await chrome.windows.create({
     url: POPUP_URL,
     type: "popup",
@@ -167,6 +189,7 @@ async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
 async function minimizePopupWindow(senderWindowId) {
   const targetId = senderWindowId || (await findExistingPopupWindow())?.id;
   if (targetId) {
+    syncingUntil = Date.now() + 500;
     await chrome.windows.update(targetId, { state: "minimized" });
   }
   await restoreMainWindow();
@@ -180,9 +203,53 @@ async function switchToNativeSidePanel(senderWindowId) {
     await chrome.sidePanel.open({ windowId: targetWin.id });
   }
   if (senderWindowId) {
+    syncingUntil = Date.now() + 500;
     await chrome.windows.update(senderWindowId, { state: "minimized" }).catch(() => {});
   }
 }
+
+// Real-time magnetic sync: dragging either window's shared border resizes the other seamlessly
+chrome.windows.onBoundsChanged.addListener(async (changedWin) => {
+  if (Date.now() < syncingUntil) return;
+  if (changedWin.state !== "normal") return;
+
+  const saved = await getSavedMainWindow();
+  if (!saved) return;
+
+  const popupWin = await findExistingPopupWindow();
+  if (!popupWin || popupWin.state !== "normal") return;
+
+  const workRight = saved.workLeft + saved.workWidth;
+
+  if (changedWin.id === popupWin.id) {
+    // User resized/moved the AI popup window -> adjust main Chrome window width to eliminate any gap
+    const newMainWidth = Math.max(400, changedWin.left - saved.workLeft + WIN_BORDER_OVERLAP);
+    syncingUntil = Date.now() + 250;
+    await chrome.windows.update(saved.id, {
+      left: Math.round(saved.workLeft),
+      top: Math.round(saved.workTop),
+      width: Math.round(newMainWidth),
+      height: Math.round(saved.workHeight)
+    }).catch(() => {});
+
+    if (typeof changedWin.width === "number" && changedWin.width >= 320) {
+      chrome.storage.local.set({ [PREFERRED_WIDTH_KEY]: changedWin.width }).catch(() => {});
+    }
+  } else if (changedWin.id === saved.id) {
+    // User resized the main Chrome window -> snap AI popup window flush to its right edge
+    const newPopupLeft = Math.round(changedWin.left + changedWin.width - WIN_BORDER_OVERLAP);
+    const newPopupWidth = Math.max(320, Math.round(workRight - newPopupLeft));
+    syncingUntil = Date.now() + 250;
+    await chrome.windows.update(popupWin.id, {
+      left: newPopupLeft,
+      top: Math.round(saved.workTop),
+      width: newPopupWidth,
+      height: Math.round(saved.workHeight)
+    }).catch(() => {});
+
+    chrome.storage.local.set({ [PREFERRED_WIDTH_KEY]: newPopupWidth }).catch(() => {});
+  }
+});
 
 chrome.windows.onRemoved.addListener((windowId) => {
   if (windowId === popupWindowId) {
