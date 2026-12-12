@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AI 侧边栏切换助手",
-  "version": "2.4.0",
-  "description": "在 Chrome 原生侧边栏或自动分屏独立小窗中分组切换中国 AI（Qwen/通义/豆包/DeepSeek/Kimi）与美国 AI（GPT/Gemini/Grok），保留登录态且收起不重载。",
+  "version": "3.0.0",
+  "description": "LRU(容量=2) 智能缓存 + 原生多标签自动分屏小窗与侧边栏，中美 AI 分组（Qwen/通义/豆包/DeepSeek/Kimi & GPT/Gemini/Grok），100% 共享登录态且收起不重载。",
   "permissions": [
     "sidePanel",
     "storage",
@@ -29,7 +29,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "打开 AI 侧边栏 (Qwen / 豆包 / DeepSeek / GPT / Gemini)",
+    "default_title": "打开 AI 侧边栏 (Qwen / 豆包 / DeepSeek / GPT / Gemini / Grok)",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -63,7 +63,7 @@
       "suggested_key": {
         "default": "Alt+W"
       },
-      "description": "呼出 / 贴边收起独立 AI 小窗（保留登录态、不重载）"
+      "description": "呼出 / 收起右侧原生多标签 AI 分屏小窗（LRU=2、不重载）"
     }
   },
   "declarative_net_request": {

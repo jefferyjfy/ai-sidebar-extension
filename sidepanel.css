@@ -122,7 +122,27 @@ body {
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cache-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  display: none;
+  flex-shrink: 0;
+}
+
+.tab-btn.cached .cache-dot {
+  display: inline-block;
+}
+
+.tab-btn.active .cache-dot {
+  background: #bbf7d0;
 }
 
 .tab-btn:hover {
