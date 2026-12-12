@@ -15,6 +15,9 @@ const LRU_CAPACITY = 2;
 const LRU_STORAGE_KEY = "lru_recent_ais";
 const DEFAULT_LRU = ["qwen", "gpt"];
 
+const params = new URLSearchParams(window.location.search);
+const mode = params.get("mode") || "sidepanel";
+
 const tabsCnEl = document.getElementById("tabs-cn");
 const tabsUsEl = document.getElementById("tabs-us");
 const stageEl = document.getElementById("stage");
@@ -25,9 +28,16 @@ const btnOpen = document.getElementById("btn-open");
 const btnPopout = document.getElementById("btn-popout");
 const btnDrawer = document.getElementById("btn-drawer");
 
-btnPopout.textContent = "⧉";
-btnPopout.title = "切到原生多标签分屏小窗（100% 共享登录态、LRU=2 省内存、Alt+W 收起不重载）";
-btnDrawer.style.display = "none";
+if (mode === "window") {
+  btnPopout.textContent = "◫";
+  btnPopout.title = "切回 Chrome 原生侧边栏（小窗保留后台不重载）";
+  btnDrawer.textContent = "»";
+  btnDrawer.title = "收起到后台（主屏恢复全屏、不重载，Alt+W 或点右侧 AI 把手秒恢复）";
+} else {
+  btnPopout.textContent = "⧉";
+  btnPopout.title = "切到极简自动分屏小窗（无地址栏、LRU=2 省内存、Alt+W 收起不重载）";
+  btnDrawer.style.display = "none";
+}
 
 const frames = new Map();
 const loadedState = new Map();
@@ -108,7 +118,6 @@ function selectProvider(id) {
   const provider = getProvider(id);
   activeId = provider.id;
 
-  // Update LRU order (MRU at index 0) and evict oldest if > 2
   lruQueue = [provider.id, ...lruQueue.filter((item) => item !== provider.id)];
   evictOverflowFrames();
 
@@ -147,8 +156,16 @@ btnOpen.addEventListener("click", () => {
 });
 
 btnPopout.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ type: "OPEN_POPUP_WINDOW", providerId: activeId }).catch(() => {});
-  window.close();
+  if (mode === "window") {
+    chrome.runtime.sendMessage({ type: "SWITCH_TO_SIDEPANEL" }).catch(() => {});
+  } else {
+    chrome.runtime.sendMessage({ type: "OPEN_POPUP_WINDOW" }).catch(() => {});
+    window.close();
+  }
+});
+
+btnDrawer.addEventListener("click", () => {
+  chrome.runtime.sendMessage({ type: "MINIMIZE_POPUP_WINDOW" }).catch(() => {});
 });
 
 async function init() {
@@ -169,7 +186,7 @@ async function init() {
 
   selectProvider(activeId);
 
-  // Preload the 2nd most recently used AI quietly in background (total <= 2 frames)
+  // Quietly preload the 2nd most recently used AI (total <= 2 frames)
   const secondId = lruQueue[1];
   if (secondId && secondId !== activeId) {
     setTimeout(() => {
