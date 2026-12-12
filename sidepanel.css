@@ -7,6 +7,10 @@
   --tab-hover: #32343a;
   --tab-active-bg: #3b82f6;
   --tab-active-text: #ffffff;
+  --badge-cn-bg: rgba(239, 68, 68, 0.18);
+  --badge-cn-text: #fca5a5;
+  --badge-us-bg: rgba(59, 130, 246, 0.2);
+  --badge-us-text: #93c5fd;
 }
 
 @media (prefers-color-scheme: light) {
@@ -19,6 +23,10 @@
     --tab-hover: #e5e7eb;
     --tab-active-bg: #2563eb;
     --tab-active-text: #ffffff;
+    --badge-cn-bg: rgba(220, 38, 38, 0.12);
+    --badge-cn-text: #b91c1c;
+    --badge-us-bg: rgba(37, 99, 235, 0.12);
+    --badge-us-text: #1d4ed8;
   }
 }
 
@@ -45,21 +53,55 @@ body {
 
 .topbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  height: 40px;
-  padding: 0 8px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 8px;
   background: var(--bar-bg);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   user-select: none;
 }
 
+.topbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 26px;
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.group-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 5px;
+  border-radius: 4px;
+  line-height: 1.2;
+  flex-shrink: 0;
+  letter-spacing: 0.5px;
+}
+
+.group-badge.cn {
+  background: var(--badge-cn-bg);
+  color: var(--badge-cn-text);
+}
+
+.group-badge.us {
+  background: var(--badge-us-bg);
+  color: var(--badge-us-text);
+}
+
 .tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   overflow-x: auto;
   scrollbar-width: none;
   flex: 1;
@@ -76,7 +118,7 @@ body {
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
-  padding: 4px 7px;
+  padding: 3px 7px;
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
@@ -105,10 +147,10 @@ body {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
@@ -126,7 +168,7 @@ body {
   position: relative;
   flex: 1;
   width: 100%;
-  height: calc(100% - 40px);
+  min-height: 0;
   background: var(--bg);
 }
 

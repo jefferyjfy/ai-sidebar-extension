@@ -1,18 +1,22 @@
 const AI_PROVIDERS = [
-  { id: "qwen", name: "Qwen", url: "https://chat.qwen.ai/" },
-  { id: "tongyi", name: "通义", url: "https://www.tongyi.com/qianwen/" },
-  { id: "doubao", name: "豆包", url: "https://www.doubao.com/chat/" },
-  { id: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/" },
-  { id: "kimi", name: "Kimi", url: "https://www.kimi.com/" },
-  { id: "gpt", name: "GPT", url: "https://chatgpt.com/" },
-  { id: "gemini", name: "Gemini", url: "https://gemini.google.com/app" }
+  // 中国 AI
+  { id: "qwen", name: "Qwen", group: "cn", url: "https://chat.qwen.ai/" },
+  { id: "tongyi", name: "通义", group: "cn", url: "https://www.tongyi.com/qianwen/" },
+  { id: "doubao", name: "豆包", group: "cn", url: "https://www.doubao.com/chat/" },
+  { id: "deepseek", name: "DeepSeek", group: "cn", url: "https://chat.deepseek.com/" },
+  { id: "kimi", name: "Kimi", group: "cn", url: "https://www.kimi.com/" },
+  // 美国 AI
+  { id: "gpt", name: "GPT", group: "us", url: "https://chatgpt.com/" },
+  { id: "gemini", name: "Gemini", group: "us", url: "https://gemini.google.com/app" },
+  { id: "grok", name: "Grok", group: "us", url: "https://grok.com/" }
 ];
 
 const STORAGE_KEY = "last_selected_ai";
 const params = new URLSearchParams(window.location.search);
 const mode = params.get("mode") || "sidepanel";
 
-const tabsEl = document.getElementById("tabs");
+const tabsCnEl = document.getElementById("tabs-cn");
+const tabsUsEl = document.getElementById("tabs-us");
 const stageEl = document.getElementById("stage");
 const loadingEl = document.getElementById("loading");
 const loadingTextEl = document.getElementById("loading-text");
@@ -28,7 +32,7 @@ if (mode === "window") {
   btnDrawer.title = "收起到后台（保留登录态、不重载，Alt+W 或点右侧 AI 把手秒恢复）";
 } else {
   btnPopout.textContent = "⧉";
-  btnPopout.title = "切到右贴边独立小窗（保留登录态、收起永不重载，快捷键 Alt+W）";
+  btnPopout.title = "切到自动分屏独立小窗（保留登录态、收起永不重载，快捷键 Alt+W）";
   btnDrawer.style.display = "none";
 }
 
@@ -37,7 +41,8 @@ const loadedState = new Map();
 let activeId = "qwen";
 
 function renderTabs() {
-  tabsEl.innerHTML = "";
+  tabsCnEl.innerHTML = "";
+  tabsUsEl.innerHTML = "";
   for (const provider of AI_PROVIDERS) {
     const btn = document.createElement("button");
     btn.className = "tab-btn";
@@ -46,7 +51,11 @@ function renderTabs() {
     btn.dataset.id = provider.id;
     btn.textContent = provider.name;
     btn.addEventListener("click", () => selectProvider(provider.id));
-    tabsEl.appendChild(btn);
+    if (provider.group === "us") {
+      tabsUsEl.appendChild(btn);
+    } else {
+      tabsCnEl.appendChild(btn);
+    }
   }
 }
 
@@ -82,7 +91,7 @@ function selectProvider(id) {
   const provider = getProvider(id);
   activeId = provider.id;
 
-  for (const btn of tabsEl.querySelectorAll(".tab-btn")) {
+  for (const btn of document.querySelectorAll(".tab-btn")) {
     const isActive = btn.dataset.id === provider.id;
     btn.classList.toggle("active", isActive);
     btn.setAttribute("aria-selected", String(isActive));

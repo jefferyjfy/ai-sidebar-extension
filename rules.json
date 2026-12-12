@@ -20,7 +20,9 @@
         "moonshot.cn",
         "chatgpt.com",
         "openai.com",
-        "gemini.google.com"
+        "gemini.google.com",
+        "grok.com",
+        "x.ai"
       ],
       "resourceTypes": ["sub_frame"]
     }

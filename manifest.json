@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AI 侧边栏切换助手",
-  "version": "2.3.1",
-  "description": "在 Chrome 原生侧边栏或右贴边独立小窗中一键切换 Qwen、通义、豆包、DeepSeek、Kimi、GPT、Gemini，保留登录态且收起不重载。",
+  "version": "2.4.0",
+  "description": "在 Chrome 原生侧边栏或自动分屏独立小窗中分组切换中国 AI（Qwen/通义/豆包/DeepSeek/Kimi）与美国 AI（GPT/Gemini/Grok），保留登录态且收起不重载。",
   "permissions": [
     "sidePanel",
     "storage",
@@ -20,7 +20,10 @@
     "https://chatgpt.com/*",
     "https://*.chatgpt.com/*",
     "https://*.openai.com/*",
-    "https://gemini.google.com/*"
+    "https://gemini.google.com/*",
+    "https://grok.com/*",
+    "https://*.grok.com/*",
+    "https://*.x.ai/*"
   ],
   "background": {
     "service_worker": "background.js"
