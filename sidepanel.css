@@ -70,18 +70,32 @@ body {
   min-height: 26px;
 }
 
-.group-row {
+.scroll-tabs {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.scroll-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.group-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  margin: 0 3px;
+  flex-shrink: 0;
 }
 
 .group-badge {
   font-size: 10px;
-  font-weight: 600;
-  padding: 2px 5px;
+  font-weight: 700;
+  padding: 2px 4px;
   border-radius: 4px;
   line-height: 1.2;
   flex-shrink: 0;
@@ -101,10 +115,8 @@ body {
 .tabs {
   display: flex;
   align-items: center;
-  gap: 3px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  flex: 1;
+  gap: 1px;
+  flex-shrink: 0;
 }
 
 .tabs::-webkit-scrollbar {
@@ -118,7 +130,7 @@ body {
   color: var(--text-muted);
   font-size: 12px;
   font-weight: 500;
-  padding: 3px 7px;
+  padding: 3px 5px;
   border-radius: 6px;
   cursor: pointer;
   white-space: nowrap;
