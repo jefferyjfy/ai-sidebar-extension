@@ -1,36 +1,25 @@
 ﻿{
   "manifest_version": 3,
   "name": "AI 侧边栏切换助手",
-  "version": "3.2.0",
-  "description": "LRU(容量=2) 智能缓存 + 极简无地址栏自动分屏小窗与侧边栏，中美 AI 分组（Qwen/通义/豆包/DeepSeek/Kimi & GPT/Gemini/Grok），不挡主屏、不挡任务栏、收起不重载。",
+  "version": "3.2.1",
+  "description": "LRU(容量=2) 智能缓存 + 极简无地址栏自动分屏小窗与侧边栏，中美 AI 分组（Qwen/通义/豆包/DeepSeek/Kimi & GPT/Gemini1/Gemini2/Grok），不挡主屏、不挡任务栏、收起不重载。",
   "permissions": [
     "sidePanel",
     "storage",
     "declarativeNetRequest",
     "tabs",
+    "scripting",
     "system.display"
   ],
   "host_permissions": [
-    "https://*.qwen.ai/*",
-    "https://*.tongyi.com/*",
-    "https://*.aliyun.com/*",
-    "https://*.doubao.com/*",
-    "https://*.deepseek.com/*",
-    "https://*.kimi.com/*",
-    "https://*.moonshot.cn/*",
-    "https://chatgpt.com/*",
-    "https://*.chatgpt.com/*",
-    "https://*.openai.com/*",
-    "https://gemini.google.com/*",
-    "https://grok.com/*",
-    "https://*.grok.com/*",
-    "https://*.x.ai/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "打开 AI 侧边栏 (Qwen / 豆包 / DeepSeek / GPT / Gemini / Grok)",
+    "default_title": "呼出 / 收起 AI 分屏侧边栏（保留 LRU 缓存不重载，快捷键 Alt+W）",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
@@ -54,17 +43,17 @@
     }
   ],
   "commands": {
-    "_execute_action": {
-      "suggested_key": {
-        "default": "Alt+Q"
-      },
-      "description": "打开 Chrome 原生侧边栏"
-    },
     "open_standalone_window": {
       "suggested_key": {
         "default": "Alt+W"
       },
       "description": "呼出 / 收起极简自动分屏 AI 小窗（LRU=2、不重载）"
+    },
+    "open_native_sidepanel": {
+      "suggested_key": {
+        "default": "Alt+Q"
+      },
+      "description": "打开 Chrome 原生侧边栏"
     }
   },
   "declarative_net_request": {
@@ -77,5 +66,3 @@
     ]
   }
 }
-
-

@@ -21,7 +21,17 @@ const mode = params.get("mode") || "sidepanel";
 
 const tabsCnEl = document.getElementById("tabs-cn");
 const tabsUsEl = document.getElementById("tabs-us");
+const scrollTabsEl = document.querySelector(".scroll-tabs");
 const stageEl = document.getElementById("stage");
+
+if (scrollTabsEl) {
+  scrollTabsEl.addEventListener("wheel", (e) => {
+    if (e.deltaY !== 0) {
+      e.preventDefault();
+      scrollTabsEl.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+}
 const loadingEl = document.getElementById("loading");
 const loadingTextEl = document.getElementById("loading-text");
 const btnReload = document.getElementById("btn-reload");
@@ -76,6 +86,9 @@ function updateTabStyles() {
     btn.classList.toggle("active", isActive);
     btn.classList.toggle("cached", isCached);
     btn.setAttribute("aria-selected", String(isActive));
+    if (isActive) {
+      btn.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    }
   }
 }
 

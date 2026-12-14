@@ -1,5 +1,5 @@
 const POPUP_URL = chrome.runtime.getURL("sidepanel.html?mode=window");
-const DEFAULT_POPUP_WIDTH = 440;
+const DEFAULT_POPUP_WIDTH = 450;
 const SAVED_MAIN_KEY = "saved_main_window_bounds";
 const PREFERRED_WIDTH_KEY = "preferred_popup_width";
 const WIN_BORDER_OVERLAP = 12;
@@ -7,14 +7,38 @@ const WIN_BORDER_OVERLAP = 12;
 let popupWindowId = null;
 let syncingUntil = 0;
 
-function setSidePanelBehavior() {
+// Clicking the top toolbar AI icon controls the SAME cached split-screen window (never loses cache!)
+function disableAutoSidePanelOnActionClick() {
   chrome.sidePanel
-    .setPanelBehavior({ openPanelOnActionClick: true })
+    .setPanelBehavior({ openPanelOnActionClick: false })
     .catch((err) => console.error("Failed to set sidePanel behavior:", err));
 }
 
-chrome.runtime.onInstalled.addListener(setSidePanelBehavior);
-setSidePanelBehavior();
+async function reinjectEdgeHandleIntoOpenTabs() {
+  try {
+    const tabs = await chrome.tabs.query({ url: ["http://*/*", "https://*/*"] });
+    for (const tab of tabs) {
+      if (!tab.id) continue;
+      chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: false },
+        files: ["content.js"]
+      }).catch(() => {});
+    }
+  } catch {
+    // ignore
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  disableAutoSidePanelOnActionClick();
+  reinjectEdgeHandleIntoOpenTabs();
+});
+
+disableAutoSidePanelOnActionClick();
+
+chrome.action.onClicked.addListener(() => {
+  openOrTogglePopupWindow(true).catch((err) => console.error(err));
+});
 
 async function getSavedMainWindow() {
   try {
@@ -61,7 +85,7 @@ async function findExistingPopupWindow() {
 
   const allWindows = await chrome.windows.getAll({ populate: true, windowTypes: ["popup"] });
   for (const win of allWindows) {
-    if (win.tabs && win.tabs.some((t) => t.url && t.url.startsWith(POPUP_URL))) {
+    if (win.tabs && win.tabs.some((t) => (t.url || t.pendingUrl || "").startsWith(POPUP_URL))) {
       popupWindowId = win.id;
       return win;
     }
@@ -138,7 +162,7 @@ async function splitMainAndComputePopupBounds() {
   const popupWidth = Math.min(preferred, Math.max(340, Math.floor(saved.workWidth * 0.5)));
   const mainWidth = Math.max(420, saved.workWidth - popupWidth + WIN_BORDER_OVERLAP);
 
-  syncingUntil = Date.now() + 500;
+  syncingUntil = Date.now() + 600;
   if (refWin.state === "maximized" || refWin.state === "fullscreen") {
     await chrome.windows.update(refWin.id, { state: "normal" });
   }
@@ -162,7 +186,7 @@ async function restoreMainWindow() {
   if (!saved) return;
   await setSavedMainWindow(null);
 
-  syncingUntil = Date.now() + 500;
+  syncingUntil = Date.now() + 600;
   try {
     if (saved.wasMaximized) {
       await chrome.windows.update(saved.id, { state: "maximized", focused: true });
@@ -181,27 +205,47 @@ async function restoreMainWindow() {
   }
 }
 
+// Safely restore a minimized/maximized popup window in TWO steps (Chromium rejects state + bounds together on minimized windows!)
+async function restoreAndPositionPopupWindow(windowId, bounds) {
+  syncingUntil = Date.now() + 600;
+  await chrome.windows.update(windowId, {
+    state: "normal",
+    focused: true
+  });
+  try {
+    await chrome.windows.update(windowId, {
+      focused: true,
+      ...bounds
+    });
+  } catch (err) {
+    console.warn("Bounds update skipped:", err);
+  }
+}
+
 async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
   const existing = await findExistingPopupWindow();
   if (existing) {
-    if (toggleMinimizeIfVisible && existing.state !== "minimized") {
-      syncingUntil = Date.now() + 500;
+    const saved = await getSavedMainWindow();
+    const mainWin = await getTargetNormalWindow();
+    // Only collapse if popup is NOT minimized AND we are actually in side-by-side split mode
+    // (If user maximized main Chrome over the popup, popup is hidden behind Chrome, so bring it to front instead of minimizing!)
+    const mainCoversPopup = mainWin && (mainWin.state === "maximized" || mainWin.state === "fullscreen");
+    const isActivelyVisibleSplit = existing.state !== "minimized" && !mainCoversPopup && (saved !== null || existing.focused);
+
+    if (toggleMinimizeIfVisible && isActivelyVisibleSplit) {
+      syncingUntil = Date.now() + 600;
       await chrome.windows.update(existing.id, { state: "minimized" });
       await restoreMainWindow();
       return;
     }
+
     const bounds = await splitMainAndComputePopupBounds();
-    syncingUntil = Date.now() + 500;
-    await chrome.windows.update(existing.id, {
-      state: "normal",
-      focused: true,
-      ...bounds
-    });
+    await restoreAndPositionPopupWindow(existing.id, bounds);
     return;
   }
 
   const bounds = await splitMainAndComputePopupBounds();
-  syncingUntil = Date.now() + 500;
+  syncingUntil = Date.now() + 600;
   const created = await chrome.windows.create({
     url: POPUP_URL,
     type: "popup",
@@ -214,7 +258,7 @@ async function openOrTogglePopupWindow(toggleMinimizeIfVisible = false) {
 async function minimizePopupWindow(senderWindowId) {
   const targetId = senderWindowId || (await findExistingPopupWindow())?.id;
   if (targetId) {
-    syncingUntil = Date.now() + 500;
+    syncingUntil = Date.now() + 600;
     await chrome.windows.update(targetId, { state: "minimized" }).catch(() => {});
   }
   await restoreMainWindow();
@@ -228,7 +272,7 @@ async function switchToNativeSidePanel(senderWindowId) {
     await chrome.sidePanel.open({ windowId: targetWin.id });
   }
   if (senderWindowId) {
-    syncingUntil = Date.now() + 500;
+    syncingUntil = Date.now() + 600;
     await chrome.windows.update(senderWindowId, { state: "minimized" }).catch(() => {});
   }
 }
@@ -313,8 +357,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-chrome.commands.onCommand.addListener((command) => {
+chrome.commands.onCommand.addListener(async (command) => {
   if (command === "open_standalone_window") {
     openOrTogglePopupWindow(true).catch((err) => console.error(err));
+  } else if (command === "open_native_sidepanel") {
+    const targetWin = await getTargetNormalWindow();
+    if (targetWin) {
+      chrome.sidePanel.open({ windowId: targetWin.id }).catch(() => {});
+    }
   }
 });

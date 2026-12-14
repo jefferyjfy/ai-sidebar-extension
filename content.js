@@ -1,6 +1,12 @@
 (() => {
   if (window.top !== window) return;
-  if (document.getElementById("ai-floating-sidebar-host")) return;
+  if (location.protocol !== "http:" && location.protocol !== "https:") return;
+
+  // Replace any stale host left over from a previous extension reload so the handle never goes dead
+  const existingHost = document.getElementById("ai-floating-sidebar-host");
+  if (existingHost) {
+    existingHost.remove();
+  }
 
   const TOP_KEY = "ai_handle_top_pct";
   const DEFAULT_TOP_PCT = 45;
@@ -60,14 +66,29 @@
   shadow.appendChild(style);
   shadow.appendChild(edgeHandle);
 
-  chrome.storage.local.get([TOP_KEY], (data) => {
-    if (typeof data[TOP_KEY] === "number" && data[TOP_KEY] >= 8 && data[TOP_KEY] <= 92) {
-      edgeHandle.style.top = `${data[TOP_KEY]}%`;
+  try {
+    if (chrome?.storage?.local) {
+      chrome.storage.local.get([TOP_KEY], (data) => {
+        if (chrome.runtime?.lastError) return;
+        if (data && typeof data[TOP_KEY] === "number" && data[TOP_KEY] >= 8 && data[TOP_KEY] <= 92) {
+          edgeHandle.style.top = `${data[TOP_KEY]}%`;
+        }
+      });
     }
-  });
+  } catch {
+    // ignore stale context
+  }
 
   function toggleWindow() {
-    chrome.runtime.sendMessage({ type: "TOGGLE_POPUP_WINDOW" }).catch(() => {});
+    try {
+      if (!chrome?.runtime?.id) {
+        host.remove();
+        return;
+      }
+      chrome.runtime.sendMessage({ type: "TOGGLE_POPUP_WINDOW" }).catch(() => {});
+    } catch {
+      host.remove();
+    }
   }
 
   let dragging = false;
@@ -75,6 +96,7 @@
   let startY = 0;
 
   edgeHandle.addEventListener("mousedown", (e) => {
+    if (!chrome?.runtime?.id) return;
     if (e.button !== 0) return;
     dragging = true;
     moved = false;
@@ -96,13 +118,20 @@
     dragging = false;
     if (moved) {
       const pct = parseFloat(edgeHandle.style.top) || DEFAULT_TOP_PCT;
-      chrome.storage.local.set({ [TOP_KEY]: pct }).catch(() => {});
+      try {
+        if (chrome?.runtime?.id) {
+          chrome.storage.local.set({ [TOP_KEY]: pct }).catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
     } else {
       toggleWindow();
     }
   });
 
   window.addEventListener("keydown", (e) => {
+    if (!chrome?.runtime?.id) return;
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.key.toLowerCase() === "s") {
       e.preventDefault();
       toggleWindow();
