@@ -1,4 +1,4 @@
-# AI 侧边栏切换助手 (AI Sidebar Switcher)
+﻿# AI 侧边栏切换助手 (AI Sidebar Switcher)
 
 一个轻量、无广告、基于 Manifest V3 的 Chrome 浏览器扩展，支持在 **Chrome 原生侧边栏** 与 **右贴边独立不重载小窗**（配合网页右侧 `AI` 快捷把手）中，一键来回切换主流 AI 网页版，保留登录态且对话状态不刷新。
 
@@ -6,7 +6,7 @@
 
 - **中美 AI 分组一键切换**：
   - **中国 AI**：Qwen、通义千问、豆包、DeepSeek、Kimi
-  - **美国 AI**：ChatGPT (GPT)、Gemini、Grok
+  - **美国 AI**：ChatGPT (GPT)、Gemini1、Gemini2（两个独立 Gemini 网页版会话，可同时问不同问题）、Grok
 - **LRU（容量 = 2）智能缓存秒切**：只预加载与常驻最近使用的 **2 个 AI**（界面亮绿点 `●`），两者间 0 延迟秒切；打开第 3 个 AI 时自动淘汰最久未用的那个，兼顾秒开与低内存占用。
 - **双形态 + 原生多标签自动分屏（100% 共享登录态）**：
   - **Chrome 原生侧边栏**：点击工具栏图标或按 `Alt + Q` 打开（同样采用 LRU=2 缓存）。
@@ -47,3 +47,4 @@
 ## License
 
 [MIT](./LICENSE)
+

@@ -1,7 +1,7 @@
 ﻿{
   "manifest_version": 3,
   "name": "AI 侧边栏切换助手",
-  "version": "3.1.1",
+  "version": "3.2.0",
   "description": "LRU(容量=2) 智能缓存 + 极简无地址栏自动分屏小窗与侧边栏，中美 AI 分组（Qwen/通义/豆包/DeepSeek/Kimi & GPT/Gemini/Grok），不挡主屏、不挡任务栏、收起不重载。",
   "permissions": [
     "sidePanel",
@@ -77,4 +77,5 @@
     ]
   }
 }
+
 

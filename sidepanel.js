@@ -7,7 +7,8 @@ const AI_PROVIDERS = [
   { id: "kimi", name: "Kimi", group: "cn", url: "https://www.kimi.com/" },
   // 美国 AI
   { id: "gpt", name: "GPT", group: "us", url: "https://chatgpt.com/" },
-  { id: "gemini", name: "Gemini", group: "us", url: "https://gemini.google.com/app" },
+  { id: "gemini1", name: "Gemini1", group: "us", url: "https://gemini.google.com/app" },
+  { id: "gemini2", name: "Gemini2", group: "us", url: "https://gemini.google.com/app" },
   { id: "grok", name: "Grok", group: "us", url: "https://grok.com/" }
 ];
 
